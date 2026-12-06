@@ -81,59 +81,115 @@ class StaffAnalyticsController extends Controller
         $s = $window['start_date'];
         $e = $window['end_date'];
 
-        $kpis = AnalyticsModel::getKpis($s, $e);
-        $dailyRows = AnalyticsModel::getDailyRevenueBreakdown($s, $e);
-        $categories = AnalyticsModel::getSalesByCategory($s, $e);
-        $topDishes = AnalyticsModel::getTopSellingDishes($s, $e, 5);
+        $allSections = ['kpis', 'daily_trend', 'peak_hours', 'category_dining', 'top_dishes', 'watchlist'];
+        $rawSections = $_GET['sections'] ?? $allSections;
+        if (!is_array($rawSections)) {
+            $rawSections = [$rawSections];
+        }
+        $selectedSections = array_values(array_intersect($allSections, array_map('strval', $rawSections)));
+        if (empty($selectedSections)) {
+            $selectedSections = $allSections;
+        }
 
         $startLabel = $s ?? 'all';
         $endLabel = $e ?? date('Y-m-d');
         $filename = "meal_deal_sales_summary_{$startLabel}_to_{$endLabel}.csv";
 
         $lines = [
-            ['Meal & Deal Food Hub - Sales Summary Report'],
+            ['Meal & Deal Food Hub - Sales & Kitchen Analytics Report'],
             ['Date Range', ($s && $e) ? "{$s} to {$e}" : 'All Time', 'Generated At', date('Y-m-d H:i:s')],
-            [],
-            ['Section 1: KPI Summary', 'Value'],
-            ['Cash Collected (PHP)', number_format($kpis['cash_collected'], 2, '.', '')],
-            ['Pending Unpaid Cash (PHP)', number_format($kpis['pending_cash'], 2, '.', '')],
-            ['Completed Orders', $kpis['completed_orders']],
-            ['Average Order Value (PHP)', number_format($kpis['average_order_value'], 2, '.', '')],
-            ['Avg Prep Time (Mins)', $kpis['avg_fulfillment_minutes']],
-            [],
-            ['Section 2: Daily Revenue Breakdown'],
-            ['Date', 'Completed Orders', 'Paid Revenue (PHP)'],
         ];
 
-        foreach ($dailyRows as $dr) {
-            $lines[] = [
-                $dr['sale_date'],
-                (int) $dr['completed_orders'],
-                number_format((float) $dr['paid_revenue'], 2, '.', ''),
-            ];
+        if (in_array('kpis', $selectedSections, true)) {
+            $kpis = AnalyticsModel::getKpis($s, $e);
+            $lines[] = [];
+            $lines[] = ['Section: Top-Level KPI Summary', 'Value'];
+            $lines[] = ['Cash Collected (PHP)', number_format($kpis['cash_collected'], 2, '.', '')];
+            $lines[] = ['Paid Orders Count', $kpis['paid_orders_count']];
+            $lines[] = ['Pending Unpaid Cash (PHP)', number_format($kpis['pending_cash'], 2, '.', '')];
+            $lines[] = ['Pending Unpaid Orders', $kpis['pending_orders_count']];
+            $lines[] = ['Completed Orders', $kpis['completed_orders']];
+            $lines[] = ['Average Order Value (PHP)', number_format($kpis['average_order_value'], 2, '.', '')];
+            $lines[] = ['Avg Prep Time (Mins)', $kpis['avg_fulfillment_minutes']];
         }
 
-        $lines[] = [];
-        $lines[] = ['Section 3: Category Performance'];
-        $lines[] = ['Category', 'Units Sold', 'Revenue (PHP)', 'Revenue Share %'];
-        foreach ($categories as $cat) {
-            $lines[] = [
-                $cat['category_name'],
-                (int) $cat['units_sold'],
-                number_format((float) $cat['total_revenue'], 2, '.', ''),
-                $cat['share_percent'] . '%',
-            ];
+        if (in_array('daily_trend', $selectedSections, true)) {
+            $dailyRows = AnalyticsModel::getDailyRevenueBreakdown($s, $e);
+            $lines[] = [];
+            $lines[] = ['Section: Daily Sales Revenue Trend'];
+            $lines[] = ['Date', 'Completed Orders', 'Paid Revenue (PHP)'];
+            foreach ($dailyRows as $dr) {
+                $lines[] = [
+                    $dr['sale_date'],
+                    (int) $dr['completed_orders'],
+                    number_format((float) $dr['paid_revenue'], 2, '.', ''),
+                ];
+            }
         }
 
-        $lines[] = [];
-        $lines[] = ['Section 4: Best-Selling Dishes'];
-        $lines[] = ['Dish Name', 'Units Sold', 'Revenue (PHP)'];
-        foreach ($topDishes as $dish) {
-            $lines[] = [
-                $dish['dish_name'],
-                (int) $dish['total_sold'],
-                number_format((float) $dish['total_revenue'], 2, '.', ''),
-            ];
+        if (in_array('peak_hours', $selectedSections, true)) {
+            $hourlyRows = AnalyticsModel::getHourlyOrderVolume($s, $e);
+            $lines[] = [];
+            $lines[] = ['Section: Peak Canteen Hours (8 AM - 6 PM)'];
+            $lines[] = ['Hour', 'Order Count', 'Total Revenue (PHP)'];
+            foreach ($hourlyRows as $hr) {
+                $lines[] = [
+                    $hr['label'],
+                    (int) $hr['order_count'],
+                    number_format((float) $hr['total_revenue'], 2, '.', ''),
+                ];
+            }
+        }
+
+        if (in_array('category_dining', $selectedSections, true)) {
+            $categories = AnalyticsModel::getSalesByCategory($s, $e);
+            $diningRatio = AnalyticsModel::getDiningRatio($s, $e);
+            $lines[] = [];
+            $lines[] = ['Section: Category Revenue Breakdown'];
+            $lines[] = ['Category', 'Units Sold', 'Revenue (PHP)', 'Revenue Share %'];
+            foreach ($categories as $cat) {
+                $lines[] = [
+                    $cat['category_name'],
+                    (int) $cat['units_sold'],
+                    number_format((float) $cat['total_revenue'], 2, '.', ''),
+                    $cat['share_percent'] . '%',
+                ];
+            }
+            $lines[] = [];
+            $lines[] = ['Dine-In vs. Takeout Split', 'Orders', 'Share %'];
+            $lines[] = ['Dine-In', $diningRatio['dine_in_count'], $diningRatio['dine_in_percent'] . '%'];
+            $lines[] = ['Takeout', $diningRatio['takeout_count'], $diningRatio['takeout_percent'] . '%'];
+        }
+
+        if (in_array('top_dishes', $selectedSections, true)) {
+            $topDishes = AnalyticsModel::getTopSellingDishes($s, $e, 5);
+            $lines[] = [];
+            $lines[] = ['Section: Top 5 Best-Selling Dishes'];
+            $lines[] = ['Dish Name', 'Category', 'Units Sold', 'Revenue (PHP)'];
+            foreach ($topDishes as $dish) {
+                $lines[] = [
+                    $dish['dish_name'],
+                    $dish['category_name'] ?? 'Canteen',
+                    (int) $dish['total_sold'],
+                    number_format((float) $dish['total_revenue'], 2, '.', ''),
+                ];
+            }
+        }
+
+        if (in_array('watchlist', $selectedSections, true)) {
+            $slowDishes = AnalyticsModel::getSlowMovingDishes($s, $e, 5);
+            $kpis = $kpis ?? AnalyticsModel::getKpis($s, $e);
+            $lines[] = [];
+            $lines[] = ['Section: Low-Demand & Cancellation Watchlist'];
+            $lines[] = ['Dish Name', 'Category', 'Units Sold'];
+            foreach ($slowDishes as $dish) {
+                $lines[] = [
+                    $dish['dish_name'],
+                    $dish['category_name'] ?? 'Uncategorized',
+                    (int) $dish['total_sold'],
+                ];
+            }
+            $lines[] = ['Cancelled Orders Summary', $kpis['cancelled_count'] . ' orders', 'Lost Value: PHP ' . number_format($kpis['cancelled_value'], 2, '.', '')];
         }
 
         CsvExporter::downloadLines($filename, $lines);

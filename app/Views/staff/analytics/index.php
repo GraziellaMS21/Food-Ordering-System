@@ -1,16 +1,25 @@
 <?php
 $presets = \App\Models\AnalyticsModel::PRESETS;
-$exportUrl = '/staff/analytics/export?' . http_build_query([
-    'preset' => $preset,
-    'start_date' => $startDate,
-    'end_date' => $endDate,
-    'csrf_token' => csrf_token(),
-]);
+$isCustomOpen = ($preset === 'custom');
+$dateBadgeText = ($startDate && $endDate) ? "{$startDate} to {$endDate}" : 'All Time';
 ?>
 
 <div class="space-y-6">
+    <!-- Print-Only Header -->
+    <div id="analytics-print-header" class="hidden print:block border-b-2 border-[#1C140D] pb-4 mb-4">
+        <div class="flex items-center justify-between">
+            <div>
+                <h1 class="text-xl font-black text-[#1C140D]">Meal &amp; Deal Food Hub — Analytics Report</h1>
+                <p class="text-xs text-stone-600">Date Range: <?= e($dateBadgeText) ?></p>
+            </div>
+            <div class="text-right text-xs text-stone-500">
+                Generated: <?= date('M d, Y h:i A') ?>
+            </div>
+        </div>
+    </div>
+
     <!-- Page Header -->
-    <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+    <div class="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
             <h1 class="text-2xl sm:text-3xl font-extrabold text-[#1C140D] tracking-tight">Sales &amp; Kitchen Analytics</h1>
             <p class="text-xs sm:text-sm text-stone-500 mt-1">Monitor cash revenue, category performance, rush hours, and order collection</p>
@@ -20,81 +29,93 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
             <button
                 type="button"
                 onclick="openZReadingModal()"
-                class="inline-flex items-center gap-2 bg-white hover:bg-amber-50 text-[#1C140D] border border-amber-300 text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap cursor-pointer"
+                class="inline-flex items-center gap-2 bg-white hover:bg-amber-50 text-[#1C140D] border border-[#EFE6DA] text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap cursor-pointer"
             >
                 <i class="fa-solid fa-cash-register text-[#EA580C]"></i>
-                <span>Z-Reading / Shift Close</span>
+                <span>Daily Cash Summary</span>
             </button>
 
-            <a
-                href="<?= e($exportUrl) ?>"
-                class="inline-flex items-center gap-2 bg-[#1C140D] hover:bg-stone-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap"
+            <button
+                type="button"
+                onclick="openExportReportModal()"
+                class="inline-flex items-center gap-2 bg-[#1C140D] hover:bg-stone-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap cursor-pointer"
             >
-                <i class="fa-solid fa-download text-[#EA580C]"></i>
-                <span>Export Sales Report</span>
-            </a>
+                <i class="fa-solid fa-file-export text-[#EA580C]"></i>
+                <span>Export / Print</span>
+            </button>
         </div>
     </div>
 
-    <!-- Date Range Filter Bar (Quick Presets + Custom Start/End Date Picker) -->
-    <div class="bg-white rounded-2xl border border-amber-200/70 p-4 sm:p-5 shadow-sm space-y-4">
-        <div class="flex flex-wrap items-center gap-1.5">
-            <?php foreach ($presets as $pKey => $pLabel): ?>
-                <?php if ($pKey === 'custom') continue; ?>
-                <?php $active = ($preset === $pKey); ?>
-                <a
-                    href="/staff/analytics?preset=<?= e($pKey) ?>"
-                    class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap <?= $active ? 'bg-[#EA580C] text-white shadow-sm' : 'bg-[#FAF6F0] text-stone-700 hover:bg-orange-50 hover:text-[#EA580C]' ?>"
-                >
-                    <?= e($pLabel) ?>
-                </a>
-            <?php endforeach; ?>
-            <?php if ($preset === 'custom'): ?>
-                <span class="px-3.5 py-2 rounded-xl text-xs font-extrabold bg-[#EA580C] text-white shadow-sm">
-                    Custom Range
-                </span>
-            <?php endif; ?>
+    <!-- Date Range Filter Bar (Single Top Row + Collapsible Custom Drawer) -->
+    <div class="no-print bg-white rounded-2xl border border-[#EFE6DA] p-4 sm:p-5 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+            <!-- Quick Preset Pills -->
+            <div class="flex flex-wrap items-center gap-1.5">
+                <?php foreach ($presets as $pKey => $pLabel): ?>
+                    <?php if ($pKey === 'custom') continue; ?>
+                    <?php $active = ($preset === $pKey); ?>
+                    <a
+                        href="/staff/analytics?preset=<?= e($pKey) ?>"
+                        class="px-3.5 py-2 rounded-xl text-xs font-extrabold transition whitespace-nowrap <?= $active ? 'bg-[#EA580C] text-white shadow-sm' : 'bg-[#FAF6F0] text-stone-700 hover:bg-orange-50 hover:text-[#EA580C]' ?>"
+                    >
+                        <?= e($pLabel) ?>
+                    </a>
+                <?php endforeach; ?>
+            </div>
+
+            <!-- Custom Date Range Toggle Button (Rightmost) -->
+            <button
+                type="button"
+                id="custom-range-toggle-btn"
+                onclick="toggleCustomRangePanel()"
+                aria-expanded="<?= $isCustomOpen ? 'true' : 'false' ?>"
+                class="ml-auto inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-extrabold transition cursor-pointer whitespace-nowrap <?= $isCustomOpen ? 'bg-[#EA580C] text-white border-[#EA580C]' : 'bg-white hover:bg-[#FAF6F0] text-[#1C140D] border-[#EFE6DA]' ?>"
+            >
+                <i class="fa-regular fa-calendar"></i>
+                <span>Custom Date Range</span>
+                <i id="custom-range-chevron" class="fa-solid fa-chevron-down text-[10px] transition-transform duration-200 <?= $isCustomOpen ? 'rotate-180' : '' ?>"></i>
+            </button>
         </div>
 
-        <form action="/staff/analytics" method="GET" class="pt-3 border-t border-stone-100 flex flex-wrap items-end gap-3">
-            <input type="hidden" name="preset" value="custom">
-            <div>
-                <label for="start_date" class="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500 mb-1">Start Date</label>
-                <input
-                    type="date"
-                    id="start_date"
-                    name="start_date"
-                    value="<?= e($startDate) ?>"
-                    class="px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold text-[#1C140D] bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+        <!-- Collapsible Custom Date Range Drawer -->
+        <div id="custom-range-panel" class="<?= $isCustomOpen ? '' : 'hidden' ?> border-t border-[#EFE6DA] pt-4 mt-4">
+            <form action="/staff/analytics" method="GET" class="flex flex-wrap items-end gap-3">
+                <input type="hidden" name="preset" value="custom">
+                <div>
+                    <label for="start_date" class="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500 mb-1">Start Date</label>
+                    <input
+                        type="date"
+                        id="start_date"
+                        name="start_date"
+                        value="<?= e($startDate) ?>"
+                        class="px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold text-[#1C140D] bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                    >
+                </div>
+                <div>
+                    <label for="end_date" class="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500 mb-1">End Date</label>
+                    <input
+                        type="date"
+                        id="end_date"
+                        name="end_date"
+                        value="<?= e($endDate) ?>"
+                        class="px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold text-[#1C140D] bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
+                    >
+                </div>
+                <button
+                    type="submit"
+                    class="px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#D94E07] text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
                 >
-            </div>
-            <div>
-                <label for="end_date" class="block text-[11px] font-extrabold uppercase tracking-wider text-stone-500 mb-1">End Date</label>
-                <input
-                    type="date"
-                    id="end_date"
-                    name="end_date"
-                    value="<?= e($endDate) ?>"
-                    class="px-3.5 py-2 rounded-xl border border-stone-300 text-xs font-bold text-[#1C140D] bg-white focus:outline-none focus:ring-2 focus:ring-[#EA580C]"
-                >
-            </div>
-            <button
-                type="submit"
-                class="px-5 py-2.5 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white text-xs font-extrabold shadow-sm transition cursor-pointer"
-            >
-                Apply Filter
-            </button>
-            <a href="/staff/analytics" class="px-3 py-2 text-xs font-bold text-stone-500 hover:text-[#1C140D] underline">
-                Reset
-            </a>
-            <div class="ml-auto text-xs font-semibold text-stone-500">
-                Showing: <span class="font-extrabold text-[#1C140D]"><?= $startDate && $endDate ? e($startDate . ' to ' . $endDate) : 'All Time' ?></span>
-            </div>
-        </form>
+                    Apply Filter
+                </button>
+                <a href="/staff/analytics" class="px-3 py-2 text-xs font-bold text-stone-500 hover:text-[#1C140D] underline">
+                    Reset
+                </a>
+            </form>
+        </div>
     </div>
 
     <!-- Row 1: 4 Top-Level KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+    <div data-report-section="kpis" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <!-- Cash Collected -->
         <div class="bg-white rounded-2xl border border-amber-200/70 p-5 shadow-sm">
             <div class="flex items-center justify-between mb-3">
@@ -166,7 +187,7 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
     <!-- Row 2: Revenue & Order Volume Charts (7 cols + 5 cols) -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
         <!-- Left (7 cols): Daily Revenue & Order Trend Combo Chart -->
-        <div class="lg:col-span-7 bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm">
+        <div data-report-section="daily_trend" class="lg:col-span-7 bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm">
             <div class="flex items-center justify-between gap-4 mb-4">
                 <div>
                     <h2 class="text-base font-extrabold text-[#1C140D]">
@@ -181,7 +202,7 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
         </div>
 
         <!-- Right (5 cols): Sales Breakdown by Category -->
-        <div class="lg:col-span-5 bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm flex flex-col justify-between">
+        <div data-report-section="category_dining" class="lg:col-span-5 bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm flex flex-col justify-between">
             <div>
                 <h2 class="text-base font-extrabold text-[#1C140D]">Sales Breakdown by Category</h2>
                 <p class="text-xs text-stone-500 mt-0.5 mb-4">Revenue &amp; % share across menu categories</p>
@@ -209,7 +230,7 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
     <!-- Row 3: Operational & Customer Behavior Charts (3 Columns) -->
     <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <!-- 1. Peak Canteen Hours -->
-        <div class="bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm">
+        <div data-report-section="peak_hours" class="bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm">
             <h2 class="text-base font-extrabold text-[#1C140D]">Peak Canteen Hours</h2>
             <p class="text-xs text-stone-500 mt-0.5 mb-4">Order volume by hour (8 AM – 6 PM)</p>
             <div class="h-56">
@@ -218,7 +239,7 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
         </div>
 
         <!-- 2. Dine-In vs Takeout Ratio (Doughnut) -->
-        <div class="bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm flex flex-col justify-between">
+        <div data-report-section="category_dining" class="bg-white rounded-2xl border border-amber-200/70 p-6 shadow-sm flex flex-col justify-between">
             <div>
                 <h2 class="text-base font-extrabold text-[#1C140D]">Dine-In vs. Takeout Ratio</h2>
                 <p class="text-xs text-stone-500 mt-0.5 mb-4">Plan takeout packaging vs. canteen seating</p>
@@ -251,7 +272,7 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
     <!-- Row 4: Actionable Kitchen & Menu Tables (2 Columns) -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <!-- Left: Top 5 Best-Selling Dishes -->
-        <div class="bg-white rounded-2xl border border-amber-200/70 shadow-sm overflow-hidden">
+        <div data-report-section="top_dishes" class="bg-white rounded-2xl border border-amber-200/70 shadow-sm overflow-hidden">
             <div class="p-5 border-b border-stone-100 flex items-center justify-between">
                 <div>
                     <h2 class="text-base font-extrabold text-[#1C140D]">Top 5 Best-Selling Dishes</h2>
@@ -307,7 +328,7 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
         </div>
 
         <!-- Right: Low-Demand & Cancellation Watchlist -->
-        <div class="bg-white rounded-2xl border border-amber-200/70 shadow-sm overflow-hidden flex flex-col justify-between">
+        <div data-report-section="watchlist" class="bg-white rounded-2xl border border-amber-200/70 shadow-sm overflow-hidden flex flex-col justify-between">
             <div>
                 <div class="p-5 border-b border-stone-100 flex items-center justify-between">
                     <div>
@@ -560,14 +581,15 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
 })();
 </script>
 
-<!-- Z-Reading / End-of-Shift Cash Drawer Reconciliation Modal -->
+<!-- Daily Cash Summary Modal -->
 <div id="zReadingModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C140D]/60 backdrop-blur-sm">
     <div id="zReadingSheet" class="bg-white rounded-3xl border border-amber-200 shadow-2xl w-full max-w-lg p-6 sm:p-8 space-y-5">
         <div class="flex items-start justify-between gap-4 border-b border-stone-100 pb-4">
             <div>
-                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]">End-of-Shift Reconciliation</span>
-                <h2 class="text-xl font-black text-[#1C140D]">Daily Z-Reading Report</h2>
-                <p class="text-xs text-stone-500 mt-0.5">Date: <span id="zr-date"><?= e($zReading['date'] ?? date('Y-m-d')) ?></span></p>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]">Daily Cash Summary</span>
+                <h2 class="text-xl font-black text-[#1C140D]">End-of-Day Cash Drawer Count</h2>
+                <p class="text-xs text-stone-500 mt-1">Count your cash drawer at closing time and compare it with today’s total paid orders.</p>
+                <p class="text-[11px] font-bold text-stone-400 mt-1">Date: <span id="zr-date"><?= e($zReading['date'] ?? date('Y-m-d')) ?></span></p>
             </div>
             <button type="button" onclick="closeZReadingModal()" class="no-print w-9 h-9 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center cursor-pointer" aria-label="Close">
                 <i class="fa-solid fa-xmark"></i>
@@ -617,19 +639,121 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
 
         <div class="no-print flex items-center justify-end gap-2 pt-2">
             <button type="button" onclick="closeZReadingModal()" class="px-4 py-2.5 rounded-xl border border-stone-300 text-stone-700 font-bold text-xs hover:bg-stone-50 cursor-pointer">Close</button>
-            <button type="button" onclick="window.print()" class="px-5 py-2.5 rounded-xl bg-[#1C140D] hover:bg-stone-800 text-white font-extrabold text-xs flex items-center gap-2 cursor-pointer">
+            <button type="button" onclick="printZReadingSheet()" class="px-5 py-2.5 rounded-xl bg-[#1C140D] hover:bg-stone-800 text-white font-extrabold text-xs flex items-center gap-2 cursor-pointer">
                 <i class="fa-solid fa-print text-[#EA580C]"></i>
-                <span>Print Z-Reading</span>
+                <span>Print Daily Cash Summary</span>
             </button>
         </div>
     </div>
 </div>
 
+<!-- Export / Print Report Modal -->
+<div id="export-report-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#1C140D]/60 backdrop-blur-sm">
+    <div class="max-w-lg w-full max-h-[85vh] flex flex-col rounded-3xl bg-white border border-[#EFE6DA] shadow-2xl overflow-hidden">
+        <div class="shrink-0 px-6 py-4 border-b border-stone-100 flex items-start justify-between gap-4">
+            <div>
+                <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#EA580C]">Report Generator</span>
+                <h2 class="text-lg font-black text-[#1C140D]">Export / Print Analytics Report</h2>
+                <p class="text-xs text-stone-500 mt-0.5">Range: <strong class="text-[#1C140D]"><?= e($dateBadgeText) ?></strong></p>
+            </div>
+            <button type="button" onclick="closeExportReportModal()" class="w-9 h-9 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 flex items-center justify-center cursor-pointer" aria-label="Close">
+                <i class="fa-solid fa-xmark"></i>
+            </button>
+        </div>
+
+        <form id="export-report-form" action="/staff/analytics/export" method="GET" onsubmit="return handleExportReportSubmit(event)" class="flex-1 min-h-0 flex flex-col">
+            <input type="hidden" name="preset" value="<?= e($preset) ?>">
+            <input type="hidden" name="start_date" value="<?= e($startDate) ?>">
+            <input type="hidden" name="end_date" value="<?= e($endDate) ?>">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+
+            <!-- Scrollable Modal Body -->
+            <div class="flex-1 overflow-y-auto px-6 py-4 space-y-4">
+                <!-- Step 1: Output Action Selector -->
+                <div>
+                    <span class="block text-xs font-extrabold uppercase tracking-wider text-stone-600 mb-2">1. Choose Output Action</span>
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="p-3 rounded-2xl border-2 border-[#EFE6DA] hover:border-[#EA580C] cursor-pointer transition has-[:checked]:border-[#EA580C] has-[:checked]:bg-orange-50/70 flex items-center gap-3">
+                            <input type="radio" name="output_action" value="csv" checked class="w-4 h-4 accent-[#EA580C]">
+                            <div>
+                                <div class="text-xs font-extrabold text-[#1C140D]">Export CSV</div>
+                                <div class="text-[11px] text-stone-500">Excel spreadsheet</div>
+                            </div>
+                        </label>
+                        <label class="p-3 rounded-2xl border-2 border-[#EFE6DA] hover:border-[#EA580C] cursor-pointer transition has-[:checked]:border-[#EA580C] has-[:checked]:bg-orange-50/70 flex items-center gap-3">
+                            <input type="radio" name="output_action" value="print" class="w-4 h-4 accent-[#EA580C]">
+                            <div>
+                                <div class="text-xs font-extrabold text-[#1C140D]">Print Report</div>
+                                <div class="text-[11px] text-stone-500">Clean print layout</div>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Step 2: Section Checkboxes -->
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-extrabold uppercase tracking-wider text-stone-600">2. Sections to Include</span>
+                        <button type="button" onclick="toggleAllReportSections()" id="toggle-all-sections-btn" class="text-xs font-bold text-[#EA580C] hover:underline cursor-pointer">
+                            Deselect All
+                        </button>
+                    </div>
+
+                    <div class="space-y-1.5 text-xs">
+                        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF6F0] border border-[#EFE6DA] cursor-pointer">
+                            <input type="checkbox" name="sections[]" value="kpis" checked class="report-section-cb w-4 h-4 accent-[#EA580C]">
+                            <span class="font-bold text-[#1C140D]">Top-Level KPI Summary</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF6F0] border border-[#EFE6DA] cursor-pointer">
+                            <input type="checkbox" name="sections[]" value="daily_trend" checked class="report-section-cb w-4 h-4 accent-[#EA580C]">
+                            <span class="font-bold text-[#1C140D]">Daily Sales Revenue Trend</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF6F0] border border-[#EFE6DA] cursor-pointer">
+                            <input type="checkbox" name="sections[]" value="peak_hours" checked class="report-section-cb w-4 h-4 accent-[#EA580C]">
+                            <span class="font-bold text-[#1C140D]">Peak Canteen Hours (8 AM – 6 PM)</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF6F0] border border-[#EFE6DA] cursor-pointer">
+                            <input type="checkbox" name="sections[]" value="category_dining" checked class="report-section-cb w-4 h-4 accent-[#EA580C]">
+                            <span class="font-bold text-[#1C140D]">Category Revenue &amp; Dine-In / Takeout Split</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF6F0] border border-[#EFE6DA] cursor-pointer">
+                            <input type="checkbox" name="sections[]" value="top_dishes" checked class="report-section-cb w-4 h-4 accent-[#EA580C]">
+                            <span class="font-bold text-[#1C140D]">Top 5 Best-Selling Dishes</span>
+                        </label>
+                        <label class="flex items-center gap-3 p-2.5 rounded-xl bg-[#FAF6F0] border border-[#EFE6DA] cursor-pointer">
+                            <input type="checkbox" name="sections[]" value="watchlist" checked class="report-section-cb w-4 h-4 accent-[#EA580C]">
+                            <span class="font-bold text-[#1C140D]">Low-Demand &amp; Cancellation Watchlist</span>
+                        </label>
+                    </div>
+                    <p id="export-section-error" class="hidden text-xs font-bold text-rose-600 mt-2">
+                        Please select at least one report section to continue.
+                    </p>
+                </div>
+            </div>
+
+            <!-- Fixed Footer -->
+            <div class="shrink-0 px-6 py-4 border-t border-stone-100 bg-[#FAF6F0]/60 flex items-center justify-end gap-2">
+                <button type="button" onclick="closeExportReportModal()" class="px-4 py-2.5 rounded-xl border border-stone-300 bg-white text-stone-700 font-bold text-xs hover:bg-stone-50 cursor-pointer">Cancel</button>
+                <button type="submit" class="px-6 py-2.5 rounded-xl bg-[#EA580C] hover:bg-[#D94E07] text-white font-extrabold text-xs shadow-sm transition cursor-pointer">
+                    Generate Report
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
 <style>
 @media print {
-    body * { visibility: hidden !important; }
-    #zReadingSheet, #zReadingSheet * { visibility: visible !important; }
-    #zReadingSheet {
+    aside, .no-print, #export-report-modal, #toast-container { display: none !important; }
+    .md\:ml-64 { margin-left: 0 !important; }
+    body { background: #fff !important; }
+    .print-excluded { display: none !important; }
+    #analytics-print-header { display: block !important; }
+
+    body.printing-z-reading * { visibility: hidden !important; }
+    body.printing-z-reading #zReadingSheet,
+    body.printing-z-reading #zReadingSheet * { visibility: visible !important; }
+    body.printing-z-reading #zReadingSheet {
         position: fixed;
         left: 0;
         top: 0;
@@ -639,14 +763,100 @@ $exportUrl = '/staff/analytics/export?' . http_build_query([
         border: none !important;
         padding: 12px !important;
     }
-    .no-print { display: none !important; }
 }
 </style>
 
 <script>
+function toggleCustomRangePanel() {
+    const panel = document.getElementById('custom-range-panel');
+    const chevron = document.getElementById('custom-range-chevron');
+    const btn = document.getElementById('custom-range-toggle-btn');
+    if (!panel) return;
+    const isHidden = panel.classList.contains('hidden');
+    panel.classList.toggle('hidden', !isHidden);
+    if (chevron) chevron.classList.toggle('rotate-180', isHidden);
+    if (btn) btn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+}
+
+function setPageScrollLocked(locked) {
+    const val = locked ? 'hidden' : '';
+    document.documentElement.style.overflow = val;
+    document.body.style.overflow = val;
+}
+
+function openExportReportModal() {
+    const m = document.getElementById('export-report-modal');
+    if (m) {
+        m.classList.remove('hidden');
+        setPageScrollLocked(true);
+    }
+}
+
+function closeExportReportModal() {
+    const m = document.getElementById('export-report-modal');
+    if (m) m.classList.add('hidden');
+    setPageScrollLocked(false);
+}
+
+function toggleAllReportSections() {
+    const cbs = Array.from(document.querySelectorAll('.report-section-cb'));
+    const allChecked = cbs.every(cb => cb.checked);
+    cbs.forEach(cb => { cb.checked = !allChecked; });
+    const btn = document.getElementById('toggle-all-sections-btn');
+    if (btn) btn.textContent = allChecked ? 'Select All' : 'Deselect All';
+    const err = document.getElementById('export-section-error');
+    if (err && !allChecked) err.classList.add('hidden');
+}
+
+function handleExportReportSubmit(e) {
+    const cbs = Array.from(document.querySelectorAll('.report-section-cb'));
+    const checkedValues = cbs.filter(cb => cb.checked).map(cb => cb.value);
+    const errEl = document.getElementById('export-section-error');
+
+    if (checkedValues.length === 0) {
+        e.preventDefault();
+        if (errEl) errEl.classList.remove('hidden');
+        return false;
+    }
+    if (errEl) errEl.classList.add('hidden');
+
+    const action = document.querySelector('input[name="output_action"]:checked')?.value || 'csv';
+    if (action === 'print') {
+        e.preventDefault();
+        closeExportReportModal();
+
+        document.querySelectorAll('[data-report-section]').forEach((el) => {
+            const sec = el.getAttribute('data-report-section');
+            if (!checkedValues.includes(sec)) {
+                el.classList.add('print-excluded');
+            } else {
+                el.classList.remove('print-excluded');
+            }
+        });
+
+        window.print();
+        return false;
+    }
+
+    return true;
+}
+
+function printZReadingSheet() {
+    document.body.classList.add('printing-z-reading');
+    window.print();
+}
+
+window.onafterprint = function () {
+    document.body.classList.remove('printing-z-reading');
+    document.querySelectorAll('.print-excluded').forEach((el) => {
+        el.classList.remove('print-excluded');
+    });
+};
+
 let __zrCollectedCash = <?= json_encode((float) ($zReading['collected_cash'] ?? 0)) ?>;
 function openZReadingModal() {
     document.getElementById('zReadingModal').classList.remove('hidden');
+    setPageScrollLocked(true);
     recalcZReading();
     fetch('/staff/analytics/z-reading', { headers: { 'Accept': 'application/json' } })
         .then(r => r.ok ? r.json() : null)
@@ -665,6 +875,7 @@ function openZReadingModal() {
 }
 function closeZReadingModal() {
     document.getElementById('zReadingModal').classList.add('hidden');
+    setPageScrollLocked(false);
 }
 function recalcZReading() {
     const floatVal = parseFloat(document.getElementById('zr-float').value) || 0;
