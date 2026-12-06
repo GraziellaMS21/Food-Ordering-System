@@ -6,10 +6,22 @@
             <p class="text-xs sm:text-sm text-stone-500 mt-1">Manage canteen menu dishes, prices, and availability</p>
         </div>
 
-        <a href="/admin/products/create" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm hover:shadow transition">
-            <i class="fa-solid fa-plus text-xs"></i>
-            <span>Add New Product</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <?php
+                $productsExportUrl = '/staff/products/export?' . http_build_query(array_filter([
+                    'category_id' => $selectedCategoryId ?? null,
+                    'csrf_token' => csrf_token(),
+                ], fn($v) => $v !== null && $v !== ''));
+            ?>
+            <a href="<?= e($productsExportUrl) ?>" class="inline-flex items-center gap-2 bg-[#1C140D] hover:bg-stone-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap">
+                <i class="fa-solid fa-download text-[#EA580C]"></i>
+                <span>Export Catalog CSV</span>
+            </a>
+            <a href="/admin/products/create" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white font-bold text-xs shadow-sm hover:shadow transition">
+                <i class="fa-solid fa-plus text-xs"></i>
+                <span>Add New Product</span>
+            </a>
+        </div>
     </div>
 
     <!-- Category Filter Bar -->
@@ -72,15 +84,20 @@
                                     <?= format_price($prod['price']) ?>
                                 </td>
                                 <td class="px-5 py-3.5">
-                                    <?php if ((int)$prod['is_available'] === 1): ?>
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-100 text-emerald-800">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Available
-                                        </span>
-                                    <?php else: ?>
-                                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-rose-100 text-rose-800">
-                                            <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span> Sold Out
-                                        </span>
-                                    <?php endif; ?>
+                                    <form action="/staff/products/<?= (int)$prod['id'] ?>/toggle-availability" method="POST" class="inline">
+                                        <?= csrf_field() ?>
+                                        <?php if ((int)$prod['is_available'] === 1): ?>
+                                            <button type="submit" title="Click to mark Sold Out" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-200 transition cursor-pointer">
+                                                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                                                <span>Available</span>
+                                            </button>
+                                        <?php else: ?>
+                                            <button type="submit" title="Click to mark Available" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider bg-rose-100 hover:bg-rose-200 text-rose-800 border border-rose-200 transition cursor-pointer">
+                                                <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+                                                <span>Sold Out</span>
+                                            </button>
+                                        <?php endif; ?>
+                                    </form>
                                 </td>
                                 <td class="px-5 py-3.5 text-right">
                                     <div class="inline-flex items-center gap-2">

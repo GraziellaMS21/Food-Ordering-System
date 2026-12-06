@@ -148,3 +148,13 @@ if (!function_exists('get_flashes')) {
         return $flashes;
     }
 }
+
+if (!function_exists('setting')) {
+    /**
+     * Retrieve a dynamic system setting from database with default fallback.
+     */
+    function setting(string $key, mixed $default = null): mixed
+    {
+        return \App\Models\Setting::get($key, $default);
+    }
+}

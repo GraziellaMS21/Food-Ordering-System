@@ -40,6 +40,33 @@
                 ><?= e($category['description'] ?? '') ?></textarea>
             </div>
 
+            <?php $isAddon = (int) ($category['is_addon_group'] ?? 0) === 1; ?>
+            <div class="p-4 rounded-xl bg-[#FAF6F0] border border-amber-200/70 space-y-3">
+                <label class="flex items-center gap-3 cursor-pointer">
+                    <input type="checkbox" id="is_addon_group" name="is_addon_group" value="1" <?= $isAddon ? 'checked' : '' ?> class="w-4 h-4 accent-[#EA580C]" onchange="document.getElementById('addon-mapping-box')?.classList.toggle('hidden', this.checked)">
+                    <div>
+                        <span class="text-xs font-extrabold text-[#1C140D] block">This is an Add-On / Modifier Group</span>
+                        <span class="text-[11px] text-stone-500">Add-on groups are hidden from main kiosk tabs and appear inside the Customize modal.</span>
+                    </div>
+                </label>
+
+                <?php if (!empty($addonGroups)): ?>
+                    <div id="addon-mapping-box" class="pt-3 border-t border-amber-200/60 space-y-2 <?= $isAddon ? 'hidden' : '' ?>">
+                        <span class="block text-xs font-extrabold uppercase tracking-wider text-stone-600">Applicable Add-On Groups (for Menu Categories)</span>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                            <?php foreach ($addonGroups as $ag): ?>
+                                <?php if ((int) $ag['id'] === (int) $category['id']) continue; ?>
+                                <?php $checked = in_array((int) $ag['id'], $selectedAddonGroupIds ?? [], true); ?>
+                                <label class="flex items-center gap-2 p-2.5 rounded-lg bg-white border border-stone-200 text-xs font-bold text-[#1C140D] cursor-pointer">
+                                    <input type="checkbox" name="addon_group_ids[]" value="<?= (int) $ag['id'] ?>" <?= $checked ? 'checked' : '' ?> class="w-4 h-4 accent-[#EA580C]">
+                                    <span><?= e($ag['name']) ?></span>
+                                </label>
+                            <?php endforeach; ?>
+                        </div>
+                    </div>
+                <?php endif; ?>
+            </div>
+
             <div class="pt-4 border-t border-stone-100 flex items-center justify-end gap-3">
                 <a href="/admin/categories" class="px-4 py-2.5 rounded-xl border border-stone-200 hover:bg-stone-50 text-stone-700 text-xs font-bold transition">
                     Cancel

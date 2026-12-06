@@ -16,11 +16,12 @@ class OrderItem
         ?int $productId,
         string $productName,
         float $unitPrice,
-        int $quantity
+        int $quantity,
+        ?string $itemNotes = null
     ): int {
         $stmt = $pdo->prepare('
-            INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity)
-            VALUES (:order_id, :product_id, :product_name, :unit_price, :quantity)
+            INSERT INTO order_items (order_id, product_id, product_name, unit_price, quantity, item_notes)
+            VALUES (:order_id, :product_id, :product_name, :unit_price, :quantity, :item_notes)
         ');
 
         $stmt->execute([
@@ -29,6 +30,7 @@ class OrderItem
             'product_name' => $productName,
             'unit_price' => $unitPrice,
             'quantity' => $quantity,
+            'item_notes' => $itemNotes !== null && trim($itemNotes) !== '' ? trim($itemNotes) : null,
         ]);
 
         return (int) $pdo->lastInsertId();

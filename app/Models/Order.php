@@ -18,6 +18,23 @@ class Order
     public const PAYMENT_UNPAID = 'unpaid';
     public const PAYMENT_PAID = 'paid';
 
+    public const DINING_DINE_IN = 'dine_in';
+    public const DINING_TAKEOUT = 'takeout';
+
+    public const KIOSK_ADDONS = [
+        'fried_egg' => ['label' => 'Fried Egg', 'price' => 15.00],
+        'extra_rice' => ['label' => 'Extra Rice', 'price' => 15.00],
+        'atchara' => ['label' => 'Atchara', 'price' => 10.00],
+        'extra_gravy' => ['label' => 'Extra Gravy', 'price' => 10.00],
+    ];
+
+    public const KIOSK_PREP_TAGS = [
+        'No Onions',
+        'Extra Spicy',
+        'Separate Sauce',
+        'Less Rice',
+    ];
+
     /**
      * Allowed manual status transitions.
      * Confirmed is reached only through payment, not via updateStatus.
@@ -44,13 +61,48 @@ class Order
     ];
 
     /**
-     * Generate a unique human-readable order number.
+     * Authoritative server-side kiosk add-ons catalog queried from DB.
      */
-    public static function generateOrderNumber(): string
+    public static function getKioskAddons(?PDO $pdo = null): array
     {
-        $prefix = 'MD-' . date('Ymd');
-        $random = strtoupper(bin2hex(random_bytes(2))); // 4 hex chars
-        return "{$prefix}-{$random}";
+        $pdo = $pdo ?? Database::connection();
+        $stmt = $pdo->query('
+            SELECT p.id, p.name, p.price
+            FROM products p
+            INNER JOIN categories c ON c.id = p.category_id AND c.is_addon_group = 1
+            WHERE p.is_available = 1
+            ORDER BY p.name ASC
+        ');
+        $map = [];
+        foreach ($stmt->fetchAll() as $row) {
+            $map[(int) $row['id']] = [
+                'id' => (int) $row['id'],
+                'label' => $row['name'],
+                'price' => (float) $row['price'],
+            ];
+        }
+        return $map;
+    }
+
+    /**
+     * Generate a unique human-readable queue order number using configured prefix.
+     */
+    public static function generateOrderNumber(?PDO $pdo = null): string
+    {
+        $pdo = $pdo ?? Database::connection();
+        $prefix = (string) Setting::get('order_prefix', 'MD-');
+        $nextSeq = (int) $pdo->query('SELECT COALESCE(MAX(id), 0) + 100 FROM orders')->fetchColumn();
+
+        for ($i = 0; $i < 20; $i++) {
+            $candidate = $prefix . str_pad((string) ($nextSeq + $i), 3, '0', STR_PAD_LEFT);
+            $stmt = $pdo->prepare('SELECT 1 FROM orders WHERE order_number = :num LIMIT 1');
+            $stmt->execute(['num' => $candidate]);
+            if (!$stmt->fetchColumn()) {
+                return $candidate;
+            }
+        }
+
+        return $prefix . strtoupper(bin2hex(random_bytes(3)));
     }
 
     /**
@@ -60,24 +112,108 @@ class Order
      */
     public static function generateTrackingToken(): array
     {
-        $token = bin2hex(random_bytes(32)); // 64 hex characters
+        $token = strtoupper(bin2hex(random_bytes(8))); // 16 hex characters
         $hash = hash('sha256', $token);
         return ['token' => $token, 'hash' => $hash];
     }
 
     /**
+     * Format dining type for display.
+     */
+    public static function formatDiningType(?string $diningType): string
+    {
+        return $diningType === self::DINING_DINE_IN ? 'Dine-In' : 'Takeout / Pickup';
+    }
+
+    /**
+     * Calculate validated add-on price and formatted item notes for a cart item.
+     *
+     * @return array{addons_total: float, addon_labels: array, prep_tags: array, item_notes: ?string}
+     */
+    public static function resolveCustomizations(array $addonKeys = [], array $prepTags = [], ?PDO $pdo = null, ?int $menuCategoryId = null): array
+    {
+        $pdo = $pdo ?? Database::connection();
+        $addonsTotal = 0.0;
+        $addonLabels = [];
+
+        $numericIds = array_values(array_unique(array_filter(array_map(fn($v) => is_numeric($v) ? (int) $v : 0, $addonKeys), fn($v) => $v > 0)));
+        if (!empty($numericIds)) {
+            $placeholders = implode(',', array_fill(0, count($numericIds), '?'));
+            if ($menuCategoryId !== null && $menuCategoryId > 0) {
+                $stmt = $pdo->prepare("
+                    SELECT p.id, p.name, p.price
+                    FROM products p
+                    INNER JOIN categories ac ON ac.id = p.category_id AND ac.is_addon_group = 1
+                    INNER JOIN category_addon_groups cag ON cag.addon_category_id = ac.id AND cag.menu_category_id = ?
+                    WHERE p.is_available = 1 AND p.id IN ({$placeholders})
+                    ORDER BY p.name ASC
+                ");
+                $stmt->execute(array_merge([$menuCategoryId], $numericIds));
+            } else {
+                $stmt = $pdo->prepare("
+                    SELECT p.id, p.name, p.price
+                    FROM products p
+                    INNER JOIN categories ac ON ac.id = p.category_id AND ac.is_addon_group = 1
+                    WHERE p.is_available = 1 AND p.id IN ({$placeholders})
+                    ORDER BY p.name ASC
+                ");
+                $stmt->execute($numericIds);
+            }
+
+            foreach ($stmt->fetchAll() as $row) {
+                $addonsTotal += (float) $row['price'];
+                $addonLabels[] = $row['name'];
+            }
+        }
+
+        // Legacy string key fallback (if any)
+        foreach ($addonKeys as $key) {
+            if (is_string($key) && !is_numeric($key) && isset(self::KIOSK_ADDONS[$key])) {
+                $addonsTotal += (float) self::KIOSK_ADDONS[$key]['price'];
+                $addonLabels[] = self::KIOSK_ADDONS[$key]['label'];
+            }
+        }
+
+        $validTags = [];
+        foreach ($prepTags as $tag) {
+            if (is_string($tag) && in_array($tag, self::KIOSK_PREP_TAGS, true) && !in_array($tag, $validTags, true)) {
+                $validTags[] = $tag;
+            }
+        }
+
+        $parts = [];
+        if (!empty($addonLabels)) {
+            $parts[] = 'Add-ons: ' . implode(', ', $addonLabels);
+        }
+        if (!empty($validTags)) {
+            $parts[] = 'Prep: ' . implode(', ', $validTags);
+        }
+
+        return [
+            'addons_total' => $addonsTotal,
+            'addon_labels' => $addonLabels,
+            'prep_tags' => $validTags,
+            'item_notes' => !empty($parts) ? implode(' | ', $parts) : null,
+        ];
+    }
+
+    /**
      * Create an order and its items in a single atomic transaction.
      *
-     * @param array $customerData ['name' => ..., 'contact' => ..., 'notes' => ...]
-     * @param array $cartItems array of ['product_id' => int, 'quantity' => int]
+     * @param array $orderData ['dining_type' => ..., 'notes' => ..., optional 'customer_name', 'customer_contact']
+     * @param array $cartItems array of ['product_id' => int, 'quantity' => int, 'addons' => string[], 'tags' => string[]]
      * @return array{order_id: int, order_number: string, tracking_token: string, total: float}
      * @throws Exception
      */
-    public static function createWithItems(array $customerData, array $cartItems): array
+    public static function createWithItems(array $orderData, array $cartItems): array
     {
         if (empty($cartItems)) {
             throw new Exception('Cart is empty.');
         }
+
+        $diningType = ($orderData['dining_type'] ?? self::DINING_TAKEOUT) === self::DINING_DINE_IN
+            ? self::DINING_DINE_IN
+            : self::DINING_TAKEOUT;
 
         $pdo = Database::connection();
         $pdo->beginTransaction();
@@ -96,7 +232,7 @@ class Order
                 }
 
                 // Query database directly for current price and availability
-                $stmt = $pdo->prepare('SELECT id, name, price, is_available FROM products WHERE id = :id LIMIT 1');
+                $stmt = $pdo->prepare('SELECT id, category_id, name, price, is_available FROM products WHERE id = :id LIMIT 1');
                 $stmt->execute(['id' => $productId]);
                 $product = $stmt->fetch();
 
@@ -108,7 +244,14 @@ class Order
                     throw new Exception("Product \"{$product['name']}\" is currently sold out or unavailable.");
                 }
 
-                $unitPrice = (float) $product['price'];
+                $custom = self::resolveCustomizations(
+                    is_array($item['addons'] ?? null) ? $item['addons'] : [],
+                    is_array($item['tags'] ?? null) ? $item['tags'] : [],
+                    $pdo,
+                    $product['category_id'] !== null ? (int) $product['category_id'] : null
+                );
+
+                $unitPrice = (float) $product['price'] + $custom['addons_total'];
                 $subtotal = $unitPrice * $quantity;
                 $totalAmount += $subtotal;
 
@@ -117,6 +260,7 @@ class Order
                     'product_name' => $product['name'],
                     'unit_price' => $unitPrice,
                     'quantity' => $quantity,
+                    'item_notes' => $custom['item_notes'],
                 ];
             }
 
@@ -125,28 +269,33 @@ class Order
             }
 
             // 2. Generate unique order number and secure tracking token
-            $orderNumber = self::generateOrderNumber();
+            $orderNumber = self::generateOrderNumber($pdo);
             $tokenData = self::generateTrackingToken();
 
             // 3. Insert order record
             $orderStmt = $pdo->prepare('
                 INSERT INTO orders (
-                    order_number, tracking_token_hash, customer_name,
+                    order_number, tracking_token_hash, dining_type, customer_name,
                     customer_contact, notes, total_amount,
                     order_status, payment_method, payment_status
                 ) VALUES (
-                    :order_number, :tracking_token_hash, :customer_name,
+                    :order_number, :tracking_token_hash, :dining_type, :customer_name,
                     :customer_contact, :notes, :total_amount,
                     :order_status, :payment_method, :payment_status
                 )
             ');
 
+            $customerName = trim((string) ($orderData['customer_name'] ?? ''));
+            $customerContact = trim((string) ($orderData['customer_contact'] ?? ''));
+            $notes = trim((string) ($orderData['notes'] ?? ''));
+
             $orderStmt->execute([
                 'order_number' => $orderNumber,
                 'tracking_token_hash' => $tokenData['hash'],
-                'customer_name' => trim($customerData['customer_name'] ?? ''),
-                'customer_contact' => !empty($customerData['customer_contact']) ? trim($customerData['customer_contact']) : null,
-                'notes' => !empty($customerData['notes']) ? trim($customerData['notes']) : null,
+                'dining_type' => $diningType,
+                'customer_name' => $customerName !== '' ? $customerName : null,
+                'customer_contact' => $customerContact !== '' ? $customerContact : null,
+                'notes' => $notes !== '' ? $notes : null,
                 'total_amount' => $totalAmount,
                 'order_status' => self::STATUS_PENDING,
                 'payment_method' => 'cash',
@@ -163,7 +312,8 @@ class Order
                     $item['product_id'],
                     $item['product_name'],
                     $item['unit_price'],
-                    $item['quantity']
+                    $item['quantity'],
+                    $item['item_notes']
                 );
             }
 

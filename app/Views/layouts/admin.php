@@ -13,17 +13,17 @@
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
     </style>
 </head>
-<body class="bg-stone-100 text-stone-800 min-h-screen flex flex-col md:flex-row">
+<body class="bg-[#FAF6F0] text-[#1C140D] min-h-screen flex flex-col md:block">
 
     <?php $currentUser = auth_user(); ?>
 
-    <!-- Sidebar Navigation -->
-    <aside class="w-full md:w-64 bg-stone-900 text-stone-200 shrink-0 md:min-h-screen flex flex-col justify-between border-r border-stone-800">
+    <!-- Fixed Sidebar Navigation -->
+    <aside class="w-full md:w-64 md:fixed md:inset-y-0 md:left-0 z-30 bg-[#1C140D] text-stone-200 flex flex-col justify-between border-r border-stone-800">
         <div>
             <!-- Header Brand -->
             <div class="p-6 border-b border-stone-800 flex items-center justify-between">
                 <div class="flex items-center gap-3">
-                    <div class="w-9 h-9 rounded-xl bg-orange-600 flex items-center justify-center text-white font-black text-sm shadow">
+                    <div class="w-9 h-9 rounded-xl bg-[#EA580C] flex items-center justify-center text-white font-black text-sm shadow">
                         <i class="fa-solid fa-utensils"></i>
                     </div>
                     <div>
@@ -36,29 +36,39 @@
             <!-- Nav Links -->
             <nav class="p-4 space-y-1 text-sm font-semibold">
                 <?php
-                    $currentUri = $_SERVER['REQUEST_URI'] ?? '';
-                    $isActive = function(string $prefix) use ($currentUri) {
-                        return str_starts_with($currentUri, $prefix);
+                    $currentPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+                    $isActive = function(string $prefix) use ($currentPath) {
+                        return str_starts_with($currentPath, $prefix);
                     };
                 ?>
-                <a href="/admin" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= ($currentUri === '/admin') ? 'bg-orange-600 text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
+                <a href="/admin" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= ($currentPath === '/admin') ? 'bg-[#EA580C] text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
                     <i class="fa-solid fa-chart-pie w-5 text-center"></i>
                     <span>Dashboard</span>
                 </a>
 
-                <a href="/admin/orders" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/admin/orders') ? 'bg-orange-600 text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
+                <a href="/admin/orders" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/admin/orders') ? 'bg-[#EA580C] text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
                     <i class="fa-solid fa-clipboard-list w-5 text-center"></i>
                     <span>Orders</span>
                 </a>
 
-                <a href="/admin/products" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/admin/products') ? 'bg-orange-600 text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
+                <a href="/admin/products" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/admin/products') ? 'bg-[#EA580C] text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
                     <i class="fa-solid fa-bowl-food w-5 text-center"></i>
                     <span>Products</span>
                 </a>
 
-                <a href="/admin/categories" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/admin/categories') ? 'bg-orange-600 text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
+                <a href="/admin/categories" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/admin/categories') ? 'bg-[#EA580C] text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
                     <i class="fa-solid fa-layer-group w-5 text-center"></i>
                     <span>Categories</span>
+                </a>
+
+                <a href="/staff/analytics" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/staff/analytics') ? 'bg-[#EA580C] text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
+                    <i class="fa-solid fa-chart-column w-5 text-center"></i>
+                    <span>Analytics</span>
+                </a>
+
+                <a href="/staff/settings" class="flex items-center gap-3 px-3.5 py-2.5 rounded-xl transition <?= $isActive('/staff/settings') ? 'bg-[#EA580C] text-white' : 'text-stone-300 hover:bg-stone-800 hover:text-white' ?>">
+                    <i class="fa-solid fa-gear w-5 text-center"></i>
+                    <span>Settings</span>
                 </a>
 
                 <div class="pt-4 mt-4 border-t border-stone-800">
@@ -95,7 +105,7 @@
     </aside>
 
     <!-- Main Content Container -->
-    <div class="flex-1 flex flex-col min-w-0">
+    <div class="md:ml-64 flex-1 flex flex-col min-w-0 min-h-screen">
         <!-- Global Flash -> Modal -->
         <?php $flashes = get_flashes(); ?>
         <script>window.__FLASHES__ = <?= json_encode($flashes ?: new stdClass()) ?>;</script>

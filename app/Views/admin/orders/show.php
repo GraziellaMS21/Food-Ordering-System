@@ -54,22 +54,29 @@
             </div>
         </div>
 
-        <!-- Customer & Order Information Grid -->
+        <!-- Kiosk Queue & Dining Information Grid -->
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-6 py-6 border-b border-stone-100 text-xs">
             <div>
-                <span class="text-stone-400 font-semibold block uppercase tracking-wider">Customer Name</span>
-                <span class="font-bold text-stone-900 text-sm mt-0.5 block"><?= e($order['customer_name']) ?></span>
+                <span class="text-stone-400 font-semibold block uppercase tracking-wider">Queue Number</span>
+                <span class="font-mono font-black text-stone-900 text-base mt-0.5 block">#<?= e($order['order_number']) ?></span>
             </div>
             <div>
-                <span class="text-stone-400 font-semibold block uppercase tracking-wider">Contact Number</span>
-                <span class="font-bold text-stone-900 text-sm mt-0.5 block">
-                    <?= e($order['customer_contact'] ?? 'None provided') ?>
+                <span class="text-stone-400 font-semibold block uppercase tracking-wider">Dining Preference</span>
+                <?php $isDineIn = ($order['dining_type'] ?? 'takeout') === 'dine_in'; ?>
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-wider mt-1 <?= $isDineIn ? 'bg-orange-100 text-orange-800' : 'bg-stone-900 text-white' ?>">
+                    <i class="fa-solid <?= $isDineIn ? 'fa-utensils' : 'fa-bag-shopping' ?> text-[10px]"></i>
+                    <span><?= $isDineIn ? 'Dine-In' : 'Takeout / Pickup' ?></span>
                 </span>
             </div>
             <div>
-                <span class="text-stone-400 font-semibold block uppercase tracking-wider">Fulfillment &amp; Payment</span>
-                <span class="font-bold text-stone-900 text-sm mt-0.5 block">Pickup (Cash)</span>
+                <span class="text-stone-400 font-semibold block uppercase tracking-wider">Payment Method</span>
+                <span class="font-bold text-stone-900 text-sm mt-0.5 block">Cash on Counter Pickup</span>
             </div>
+            <?php if (!empty($order['customer_name']) || !empty($order['customer_contact'])): ?>
+                <div class="sm:col-span-3 text-stone-500">
+                    Legacy Customer Info: <strong><?= e($order['customer_name'] ?? '—') ?></strong> <?= !empty($order['customer_contact']) ? '(' . e($order['customer_contact']) . ')' : '' ?>
+                </div>
+            <?php endif; ?>
             <?php if (!empty($order['notes'])): ?>
                 <div class="sm:col-span-3 bg-amber-50/70 p-3 rounded-xl border border-amber-200/60">
                     <span class="text-amber-800 font-bold block uppercase tracking-wider text-[11px]">Customer Special Request / Notes:</span>
@@ -260,7 +267,10 @@
                         <?php foreach ($order['items'] as $item): ?>
                             <tr>
                                 <td class="px-4 py-3 font-bold text-stone-900">
-                                    <?= e($item['product_name']) ?>
+                                    <div><?= e($item['product_name']) ?></div>
+                                    <?php if (!empty($item['item_notes'])): ?>
+                                        <div class="text-[11px] font-semibold text-orange-600 mt-0.5"><?= e($item['item_notes']) ?></div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="px-4 py-3">
                                     <?= format_price($item['unit_price']) ?>

@@ -30,6 +30,30 @@ class Product
         return $stmt->fetchAll();
     }
 
+    public static function allMenuProducts(?int $categoryId = null): array
+    {
+        $pdo = Database::connection();
+        $sql = '
+            SELECT p.*, c.name AS category_name
+            FROM products p
+            LEFT JOIN categories c ON c.id = p.category_id
+            WHERE (c.is_addon_group IS NULL OR c.is_addon_group = 0)
+        ';
+        $params = [];
+
+        if ($categoryId !== null && $categoryId > 0) {
+            $sql .= ' AND p.category_id = :category_id';
+            $params['category_id'] = $categoryId;
+        }
+
+        $sql .= ' ORDER BY p.created_at DESC, p.id DESC';
+
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($params);
+
+        return $stmt->fetchAll();
+    }
+
     public static function available(?int $categoryId = null): array
     {
         $pdo = Database::connection();

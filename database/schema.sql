@@ -21,9 +21,18 @@ CREATE TABLE categories (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL UNIQUE,
     description TEXT NULL,
+    is_addon_group TINYINT(1) NOT NULL DEFAULT 0,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
         ON UPDATE CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS category_addon_groups (
+    menu_category_id BIGINT UNSIGNED NOT NULL,
+    addon_category_id BIGINT UNSIGNED NOT NULL,
+    PRIMARY KEY (menu_category_id, addon_category_id),
+    CONSTRAINT fk_menu_cat FOREIGN KEY (menu_category_id) REFERENCES categories(id) ON DELETE CASCADE,
+    CONSTRAINT fk_addon_cat FOREIGN KEY (addon_category_id) REFERENCES categories(id) ON DELETE CASCADE
 );
 
 CREATE TABLE products (
@@ -53,8 +62,9 @@ CREATE TABLE orders (
     id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     order_number VARCHAR(30) NOT NULL UNIQUE,
     tracking_token_hash CHAR(64) NULL UNIQUE,
-    customer_name VARCHAR(100) NOT NULL,
-    customer_contact VARCHAR(30) NULL,
+    dining_type ENUM('dine_in', 'takeout') NOT NULL DEFAULT 'takeout',
+    customer_name VARCHAR(100) NULL DEFAULT NULL,
+    customer_contact VARCHAR(30) NULL DEFAULT NULL,
     notes TEXT NULL,
     total_amount DECIMAL(10, 2) NOT NULL,
     cash_received DECIMAL(10, 2) NULL,
@@ -98,6 +108,7 @@ CREATE TABLE order_items (
     product_name VARCHAR(150) NOT NULL,
     unit_price DECIMAL(10, 2) NOT NULL,
     quantity INT UNSIGNED NOT NULL,
+    item_notes TEXT NULL,
     subtotal DECIMAL(10, 2)
         GENERATED ALWAYS AS (unit_price * quantity) STORED,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -116,4 +127,10 @@ CREATE TABLE order_items (
     CONSTRAINT chk_order_items_quantity CHECK (quantity > 0),
 
     INDEX idx_order_items_product (product_id)
+);
+
+CREATE TABLE IF NOT EXISTS settings (
+    setting_key VARCHAR(100) PRIMARY KEY,
+    setting_value TEXT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );

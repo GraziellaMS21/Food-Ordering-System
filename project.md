@@ -1,3 +1,5 @@
+<!-- how to run : php -S localhost:8000 -t public -->
+
 # Meal and Deal Food Hub Ordering System --- Project Documentation
 
 ## 1. Project Overview

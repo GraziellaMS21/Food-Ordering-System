@@ -6,10 +6,16 @@
             <p class="text-xs sm:text-sm text-stone-500 mt-1">Organize your canteen food and beverage offerings into categories</p>
         </div>
 
-        <a href="/admin/categories/create" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm hover:shadow transition">
-            <i class="fa-solid fa-plus text-xs"></i>
-            <span>Add New Category</span>
-        </a>
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="/staff/categories/export?csrf_token=<?= urlencode(csrf_token()) ?>" class="inline-flex items-center gap-2 bg-[#1C140D] hover:bg-stone-800 text-white text-xs font-extrabold px-4 py-2.5 rounded-xl shadow-sm transition whitespace-nowrap">
+                <i class="fa-solid fa-download text-[#EA580C]"></i>
+                <span>Export Categories CSV</span>
+            </a>
+            <a href="/admin/categories/create" class="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#EA580C] hover:bg-orange-700 text-white font-bold text-xs shadow-sm hover:shadow transition">
+                <i class="fa-solid fa-plus text-xs"></i>
+                <span>Add New Category</span>
+            </a>
+        </div>
     </div>
 
     <!-- Categories Table -->
@@ -40,7 +46,14 @@
                             <tr class="hover:bg-stone-50/70 transition">
                                 <td class="px-5 py-3.5 text-stone-400 font-mono">#<?= (int)$cat['id'] ?></td>
                                 <td class="px-5 py-3.5 font-bold text-stone-900">
-                                    <?= e($cat['name']) ?>
+                                    <div class="flex items-center gap-2">
+                                        <span><?= e($cat['name']) ?></span>
+                                        <?php if ((int) ($cat['is_addon_group'] ?? 0) === 1): ?>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-orange-100 text-[#EA580C]">Add-On Group</span>
+                                        <?php else: ?>
+                                            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-stone-100 text-stone-600">Menu</span>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <td class="px-5 py-3.5 text-stone-500">
                                     <?= e($cat['description'] ?? '—') ?>

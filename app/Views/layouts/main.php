@@ -13,45 +13,46 @@
         body { font-family: 'Plus Jakarta Sans', sans-serif; }
     </style>
 </head>
-<body class="bg-amber-50/40 text-stone-800 min-h-screen flex flex-col">
+<body class="bg-[#FAF6F0] text-[#1C140D] min-h-screen flex flex-col">
 
+    <?php if (empty($isKiosk)): ?>
     <!-- Top Navigation -->
-    <header class="bg-white border-b border-amber-200/70 shadow-sm sticky top-0 z-50">
+    <header class="bg-white/95 backdrop-blur-md border-b border-amber-200/70 shadow-sm sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div class="flex items-center justify-between h-16">
                 <!-- Brand Logo -->
                 <a href="/" class="flex items-center gap-3 group">
-                    <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-amber-600 to-orange-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20 group-hover:scale-105 transition-transform">
+                    <div class="w-10 h-10 rounded-xl bg-[#EA580C] flex items-center justify-center text-white shadow-md shadow-orange-600/20 group-hover:scale-105 transition-transform">
                         <i class="fa-solid fa-utensils text-lg"></i>
                     </div>
                     <div>
-                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-stone-900 flex items-center gap-1">
-                            Meal <span class="text-orange-600">&amp;</span> Deal
+                        <span class="font-extrabold text-lg sm:text-xl tracking-tight text-[#1C140D] flex items-center gap-1">
+                            <?= e(setting('store_name', 'Meal & Deal')) ?>
                         </span>
-                        <span class="block text-xs font-semibold text-amber-600 uppercase tracking-wider">Food Hub Canteen</span>
+                        <span class="block text-xs font-semibold text-amber-700 uppercase tracking-wider"><?= e(setting('store_tagline', 'Food Hub Canteen')) ?></span>
                     </div>
                 </a>
 
                 <!-- Navigation Links -->
                 <nav class="hidden md:flex items-center gap-1">
-                    <a href="/" class="px-3 py-2 rounded-lg text-sm font-semibold text-stone-700 hover:text-orange-600 hover:bg-orange-50 transition">
+                    <a href="/" class="px-3 py-2 rounded-lg text-sm font-semibold text-stone-700 hover:text-[#EA580C] hover:bg-orange-50 transition">
                         Home
                     </a>
-                    <a href="/menu" class="px-3 py-2 rounded-lg text-sm font-semibold text-stone-700 hover:text-orange-600 hover:bg-orange-50 transition">
-                        Menu
+                    <a href="/order/dining" class="px-3 py-2 rounded-lg text-sm font-semibold text-stone-700 hover:text-[#EA580C] hover:bg-orange-50 transition">
+                        Self-Order Kiosk
                     </a>
-                    <a href="/orders/track" class="px-3 py-2 rounded-lg text-sm font-semibold text-stone-700 hover:text-orange-600 hover:bg-orange-50 transition">
+                    <a href="/track" class="px-3 py-2 rounded-lg text-sm font-semibold text-stone-700 hover:text-[#EA580C] hover:bg-orange-50 transition">
                         Track Order
                     </a>
                 </nav>
 
-                <!-- Actions / Cart / Auth -->
+                <!-- Actions / Kiosk CTA / Auth -->
                 <div class="flex items-center gap-3">
-                    <a href="/cart" id="cart-button" class="relative inline-flex items-center gap-2 px-4 py-2 rounded-full bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm shadow-md shadow-orange-600/20 transition-all hover:shadow-lg">
-                        <i class="fa-solid fa-cart-shopping text-sm"></i>
-                        <span>Cart</span>
+                    <a href="/order/dining" class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#EA580C] hover:bg-orange-700 text-white font-semibold text-sm shadow-md shadow-orange-600/20 transition-all hover:shadow-lg">
+                        <i class="fa-solid fa-tablet-screen-button text-sm"></i>
+                        <span>Start Order</span>
                         <?php $itemCount = cart_count(); ?>
-                        <span id="cart-count-badge" class="<?= $itemCount > 0 ? 'inline-flex' : 'hidden' ?> items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-orange-600 bg-white rounded-full transition-transform duration-200">
+                        <span id="cart-count-badge" class="<?= $itemCount > 0 ? 'inline-flex' : 'hidden' ?> items-center justify-center px-2 py-0.5 text-xs font-bold leading-none text-[#EA580C] bg-white rounded-full">
                             <?= $itemCount ?>
                         </span>
                     </a>
@@ -61,7 +62,7 @@
                             <span>Portal (<?= e($staff['name']) ?>)</span>
                         </a>
                     <?php else: ?>
-                        <a href="/staff/login" class="text-xs font-medium text-stone-500 hover:text-stone-800 transition px-2 py-1">
+                        <a href="/staff/login" class="text-xs font-medium text-stone-500 hover:text-[#1C140D] transition px-2 py-1">
                             Staff Login
                         </a>
                     <?php endif; ?>
@@ -69,6 +70,7 @@
             </div>
         </div>
     </header>
+    <?php endif; ?>
 
     <!-- Global Flash -> Modal -->
     <?php
@@ -79,41 +81,41 @@
     </script>
 
     <!-- Main Content Area -->
-    <main class="flex-grow">
+    <main class="flex-1">
         <?= $content ?>
     </main>
 
+    <?php if (empty($isKiosk)): ?>
     <!-- Footer -->
-    <footer class="bg-stone-900 text-stone-400 mt-16 border-t border-stone-800">
+    <footer class="bg-[#1C140D] text-stone-300 border-t border-stone-800">
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
             <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
                 <div>
                     <h3 class="text-white text-lg font-bold mb-2">Meal &amp; Deal Food Hub</h3>
                     <p class="text-sm text-stone-400 leading-relaxed mb-3">
-                        Freshly cooked carinderia favorites, budget-friendly rice meals, snacks, and refreshing drinks. Order online for swift canteen pickup!
+                        Freshly cooked carinderia favorites, budget-friendly rice meals, snacks, and refreshing drinks. Order on our self-order kiosk and pay cash at the counter!
                     </p>
-                    <span class="inline-flex items-center gap-2 text-xs font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20">
+                    <span class="inline-flex items-center gap-2 text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-500/15 text-orange-300 border border-orange-500/30">
                         Cash on Pickup Only
                     </span>
                 </div>
                 <div>
                     <h4 class="text-white text-sm font-semibold uppercase tracking-wider mb-3">Quick Navigation</h4>
                     <ul class="space-y-2 text-sm">
-                        <li><a href="/" class="hover:text-amber-400 transition">Home</a></li>
-                        <li><a href="/menu" class="hover:text-amber-400 transition">Browse Menu</a></li>
-                        <li><a href="/cart" class="hover:text-amber-400 transition">View Shopping Cart</a></li>
-                        <li><a href="/orders/track" class="hover:text-amber-400 transition">Track Pickup Order</a></li>
+                        <li><a href="/" class="hover:text-orange-400 transition">Home</a></li>
+                        <li><a href="/order/dining" class="hover:text-orange-400 transition">Start Kiosk Order</a></li>
+                        <li><a href="/track" class="hover:text-orange-400 transition">Track Pickup Order</a></li>
                     </ul>
                 </div>
                 <div>
                     <h4 class="text-white text-sm font-semibold uppercase tracking-wider mb-3">Canteen Information</h4>
                     <p class="text-sm text-stone-400 leading-relaxed">
-                        <strong>Pickup Location:</strong> Main Food Hub Counter<br>
-                        <strong>Payment:</strong> Cash<br>
-                        <strong>Operating Hours:</strong> 8:00 AM – 6:00 PM
+                        <strong>Pickup Location:</strong> <?= e(setting('pickup_location', 'Main Food Hub Counter')) ?><br>
+                        <strong>Payment:</strong> Cash on Counter Pickup<br>
+                        <strong>Operating Hours:</strong> <?= e(setting('operating_hours', '8:00 AM – 6:00 PM')) ?>
                     </p>
                     <div class="mt-4 pt-3 border-t border-stone-800">
-                        <a href="/staff/login" class="inline-flex items-center gap-1.5 text-xs text-stone-500 hover:text-stone-300 transition">
+                        <a href="/staff/login" class="inline-flex items-center gap-1.5 text-xs text-stone-400 hover:text-white transition">
                             <span>Staff Portal Sign In</span>
                             <i class="fa-solid fa-arrow-right text-[10px]"></i>
                         </a>
@@ -125,6 +127,7 @@
             </div>
         </div>
     </footer>
+    <?php endif; ?>
 
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-3 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>

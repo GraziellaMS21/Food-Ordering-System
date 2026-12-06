@@ -3,6 +3,8 @@
 namespace App\Controllers\Admin;
 
 use App\Core\Controller;
+use App\Core\CsvExporter;
+use App\Core\Database;
 use App\Middleware\AuthMiddleware;
 use App\Models\Category;
 
@@ -29,6 +31,7 @@ class CategoryController extends Controller
 
         $this->render('admin/categories/create', [
             'title' => 'Add Menu Category',
+            'addonGroups' => Category::allAddonGroups(),
         ], 'layouts/admin');
     }
 
@@ -46,6 +49,8 @@ class CategoryController extends Controller
         $this->render('admin/categories/edit', [
             'title' => 'Edit ' . $category['name'],
             'category' => $category,
+            'addonGroups' => Category::allAddonGroups(),
+            'selectedAddonGroupIds' => Category::getAddonGroupIdsForCategory((int) $category['id']),
         ], 'layouts/admin');
     }
 
@@ -59,6 +64,8 @@ class CategoryController extends Controller
 
         $name = trim($_POST['name'] ?? '');
         $description = trim($_POST['description'] ?? '');
+        $isAddonGroup = !empty($_POST['is_addon_group']) ? 1 : 0;
+        $addonGroupIds = is_array($_POST['addon_group_ids'] ?? null) ? $_POST['addon_group_ids'] : [];
 
         if (empty($name)) {
             $this->setFlash('error', 'Category name is required.');
@@ -73,7 +80,10 @@ class CategoryController extends Controller
             return;
         }
 
-        Category::create($name, !empty($description) ? $description : null);
+        $newId = Category::create($name, !empty($description) ? $description : null, $isAddonGroup);
+        if ($isAddonGroup === 0) {
+            Category::syncAddonGroups($newId, $addonGroupIds);
+        }
 
         $this->setFlash('success', "Category \"{$name}\" created successfully.");
         $this->redirect('/admin/categories');
@@ -94,6 +104,8 @@ class CategoryController extends Controller
 
         $name = trim($_POST['name'] ?? '');
         $description = trim($_POST['description'] ?? '');
+        $isAddonGroup = !empty($_POST['is_addon_group']) ? 1 : 0;
+        $addonGroupIds = is_array($_POST['addon_group_ids'] ?? null) ? $_POST['addon_group_ids'] : [];
 
         if (empty($name)) {
             $this->setFlash('error', 'Category name is required.');
@@ -108,7 +120,8 @@ class CategoryController extends Controller
             return;
         }
 
-        Category::update($categoryId, $name, !empty($description) ? $description : null);
+        Category::update($categoryId, $name, !empty($description) ? $description : null, $isAddonGroup);
+        Category::syncAddonGroups($categoryId, $isAddonGroup === 0 ? $addonGroupIds : []);
 
         $this->setFlash('success', "Category \"{$name}\" updated successfully.");
         $this->redirect('/admin/categories');
@@ -142,5 +155,58 @@ class CategoryController extends Controller
 
         $this->setFlash('success', "Category \"{$category['name']}\" deleted successfully.");
         $this->redirect('/admin/categories');
+    }
+
+    /**
+     * Export categories summary as CSV (CSRF-protected).
+     */
+    public function exportCsv(): void
+    {
+        AuthMiddleware::check();
+
+        if (!verify_csrf_token((string) ($_GET['csrf_token'] ?? ''))) {
+            http_response_code(403);
+            die('403 Forbidden - Invalid or expired CSRF token.');
+        }
+
+        $pdo = Database::connection();
+        $stmt = $pdo->query('
+            SELECT
+                c.id,
+                c.name,
+                c.description,
+                COUNT(p.id) AS total_products,
+                SUM(CASE WHEN p.is_available = 1 THEN 1 ELSE 0 END) AS available_products,
+                c.created_at
+            FROM categories c
+            LEFT JOIN products p ON p.category_id = c.id
+            GROUP BY c.id, c.name, c.description, c.created_at
+            ORDER BY c.id ASC
+        ');
+        $categories = $stmt->fetchAll();
+
+        $headers = [
+            'Category ID',
+            'Category Name',
+            'Description',
+            'Total Products',
+            'Available Products',
+            'Created At',
+        ];
+
+        $rows = [];
+        foreach ($categories as $cat) {
+            $rows[] = [
+                (int) $cat['id'],
+                $cat['name'],
+                $cat['description'] ?? '',
+                (int) $cat['total_products'],
+                (int) ($cat['available_products'] ?? 0),
+                $cat['created_at'],
+            ];
+        }
+
+        $filename = 'meal_deal_categories_' . date('Y-m-d') . '.csv';
+        CsvExporter::download($filename, $headers, $rows);
     }
 }
