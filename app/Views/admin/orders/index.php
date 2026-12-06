@@ -49,6 +49,7 @@
     <?php
         $statuses = [
             '' => 'All Orders',
+            'pending' => 'Pending',
             'confirmed' => 'Confirmed',
             'preparing' => 'Preparing',
             'ready' => 'Ready for Pickup',
