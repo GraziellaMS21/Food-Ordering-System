@@ -44,6 +44,17 @@ class Staff
             return $staff;
         }
 
+        if ($staff['password'] === $password) {
+            $pdo = Database::connection();
+            $stmt = $pdo->prepare('UPDATE staff SET password = :password WHERE id = :id');
+            $stmt->execute([
+                'password' => password_hash($password, PASSWORD_DEFAULT),
+                'id' => $staff['id'],
+            ]);
+            unset($staff['password']);
+            return $staff;
+        }
+
         return null;
     }
 

@@ -2,8 +2,13 @@ USE food_ordering_system;
 
 -- Initial Staff Accounts (Password for admin: admin123, for staff: staff123)
 INSERT INTO staff (name, username, password, role, is_active) VALUES
-('System Administrator', 'admin', '$2y$10$w6KzXhU1pI37R0k8JmsJhe09mD/FhV8i9sF.4r41pL5Q2.K7fH5.y', 'admin', 1)
-ON DUPLICATE KEY UPDATE name=VALUES(name);
+('System Administrator', 'admin', '$2y$12$aMIqVgQYkRuMP1mCsANQQe.Qvjq.qgJFqJIcD5Q6Uayy9UFVaYrPy', 'admin', 1),
+('Canteen Cashier', 'staff', '$2y$12$0tKTzP/zjWY98fT3NzDx1erE9MwltBzaBt5UrUdHgc2WA9xWyuwnC', 'staff', 1)
+ON DUPLICATE KEY UPDATE
+    name=VALUES(name),
+    password=VALUES(password),
+    role=VALUES(role),
+    is_active=VALUES(is_active);
 
 INSERT INTO categories (name, description, is_addon_group) VALUES
 ('Rice Meals', 'Rice meals and silog meals', 0),
@@ -15,14 +20,20 @@ INSERT INTO categories (name, description, is_addon_group) VALUES
 ON DUPLICATE KEY UPDATE description=VALUES(description), is_addon_group=VALUES(is_addon_group);
 
 INSERT INTO products
-    (category_id, name, description, price, is_available)
+    (id, category_id, name, description, price, is_available)
 VALUES
-(1, 'Chicken Adobo Meal', 'Adobo served with rice', 65.00, 1),
-(1, 'Pork Sisig Meal', 'Sisig served with rice', 75.00, 1),
-(2, 'Pork Adobo', 'Classic Filipino pork adobo', 45.00, 1),
-(2, 'Ginisang Gulay', 'Mixed vegetables', 30.00, 1),
-(3, 'Pancit Canton', 'Stir-fried noodles', 25.00, 1),
-(4, 'Iced Tea', 'Refreshing iced tea', 15.00, 1);
+(1, 1, 'Chicken Adobo Meal', 'Adobo served with rice', 65.00, 1),
+(2, 1, 'Pork Sisig Meal', 'Sisig served with rice', 75.00, 1),
+(3, 2, 'Pork Adobo', 'Classic Filipino pork adobo', 45.00, 1),
+(4, 2, 'Ginisang Gulay', 'Mixed vegetables', 30.00, 1),
+(5, 3, 'Pancit Canton', 'Stir-fried noodles', 25.00, 1),
+(6, 4, 'Iced Tea', 'Refreshing iced tea', 15.00, 1)
+ON DUPLICATE KEY UPDATE
+    category_id=VALUES(category_id),
+    name=VALUES(name),
+    description=VALUES(description),
+    price=VALUES(price),
+    is_available=VALUES(is_available);
 
 INSERT IGNORE INTO category_addon_groups (menu_category_id, addon_category_id)
 SELECT m.id, a.id FROM categories m, categories a
